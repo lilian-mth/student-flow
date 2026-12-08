@@ -7,31 +7,37 @@ export class ControlPanel {
     this.btnReset = document.getElementById('btn-reset');
     this.btnPreset = document.getElementById('btn-preset');
     this.btnClear = document.getElementById('btn-clear');
+    this.btnExport = document.getElementById('btn-export');
+    this.btnImport = document.getElementById('btn-import');
+    this.fileInput = document.getElementById('file-import');
 
     this.sliderStudents = document.getElementById('param-students');
     this.sliderSpeed = document.getElementById('param-speed');
     this.sliderCheck = document.getElementById('param-check');
 
+    // Nouveaux éléments Visualisation
+    this.toggleVectors = document.getElementById('toggle-vectors');
+    this.vectorTargetSelect = document.getElementById('vector-target-select');
+    this.colorLegend = document.getElementById('color-legend');
+
     this.bindEvents();
   }
 
   bindEvents() {
-    // Play / Pause
     this.btnPlay.addEventListener('click', () => {
+      if (this.engine.isFinished) {
+        this.engine.resetSimulation();
+      }
       this.engine.isRunning = !this.engine.isRunning;
-      this.btnPlay.textContent = this.engine.isRunning ? '⏸ Pause' : '▶ Lancer';
-      this.btnPlay.classList.toggle('running', this.engine.isRunning);
+      this.syncPlayButton();
     });
 
-    // Reset simulation
     this.btnReset.addEventListener('click', () => {
       this.engine.isRunning = false;
-      this.btnPlay.textContent = '▶ Lancer';
-      this.btnPlay.classList.remove('running');
       this.engine.resetSimulation();
+      this.syncPlayButton();
     });
 
-    // Sliders paramètres
     this.sliderStudents.addEventListener('input', (e) => {
       const val = parseInt(e.target.value, 10);
       document.getElementById('val-students').textContent = val;
@@ -51,7 +57,32 @@ export class ControlPanel {
       this.engine.checkDuration = val;
     });
 
-    // Sélection des outils d'édition
+    // Switch Contrôle AED vs Capteur de Pression
+    document.querySelectorAll('.seg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.seg-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        this.scene.colorMode = btn.dataset.mode;
+
+        if (btn.dataset.mode === 'control') {
+          this.colorLegend.textContent = '🔴 Non contrôlé • 🔵 En cours • 🟢 Validé';
+        } else {
+          this.colorLegend.textContent = '🟢 Fluide • 🟠 Compression • 🔴 Écrasement';
+        }
+      });
+    });
+
+    // Checkbox & Select Champ Vectoriel
+    this.toggleVectors.addEventListener('change', (e) => {
+      this.scene.showVectors = e.target.checked;
+      this.vectorTargetSelect.disabled = !e.target.checked;
+    });
+
+    this.vectorTargetSelect.addEventListener('change', (e) => {
+      this.scene.vectorTarget = e.target.value;
+    });
+
+    // Outils d'édition
     document.querySelectorAll('.tool-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('.tool-btn').forEach((b) => b.classList.remove('active'));
@@ -60,12 +91,68 @@ export class ControlPanel {
       });
     });
 
-    // Plan type / Tout effacer
-    this.btnPreset.addEventListener('click', () => this.scene.loadSchoolPreset());
-    this.btnClear.addEventListener('click', () => this.scene.clearAll());
+    this.btnPreset.addEventListener('click', () => {
+      this.scene.loadSchoolPreset();
+      this.syncPlayButton();
+    });
+
+    this.btnClear.addEventListener('click', () => {
+      this.scene.clearAll();
+      this.syncPlayButton();
+    });
+
+    // Export JSON
+    this.btnExport.addEventListener('click', () => {
+      const blob = new Blob([this.engine.exportDesign()], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `plan-simulation-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // Import JSON
+    this.btnImport.addEventListener('click', () => this.fileInput.click());
+    this.fileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          this.engine.importDesign(ev.target.result);
+          this.sliderStudents.value = this.engine.targetStudentCount;
+          document.getElementById('val-students').textContent = this.engine.targetStudentCount;
+          this.sliderSpeed.value = this.engine.speedMultiplier;
+          document.getElementById('val-speed').textContent = `${this.engine.speedMultiplier.toFixed(1)}x`;
+          this.sliderCheck.value = this.engine.checkDuration;
+          document.getElementById('val-check').textContent = `${this.engine.checkDuration.toFixed(1)}s`;
+          this.syncPlayButton();
+        } catch (err) {
+          alert('Fichier JSON invalide.');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+  }
+
+  syncPlayButton() {
+    this.btnPlay.classList.remove('running', 'finished');
+    if (this.engine.isFinished) {
+      this.btnPlay.textContent = '✔ Terminé (Rejouer)';
+      this.btnPlay.classList.add('finished');
+    } else if (this.engine.isRunning) {
+      this.btnPlay.textContent = '⏸ Pause';
+      this.btnPlay.classList.add('running');
+    } else {
+      this.btnPlay.textContent = '▶ Lancer';
+    }
   }
 
   updateStats() {
+    this.syncPlayButton();
+
     document.getElementById('stat-time').textContent = `${this.engine.elapsedTime.toFixed(1)} s`;
     document.getElementById('stat-arrived').textContent =
       `${this.engine.arrivedCount} / ${this.engine.targetStudentCount}`;
@@ -78,7 +165,7 @@ export class ControlPanel {
 
     const elPressure = document.getElementById('stat-pressure');
     if (this.engine.maxPressure > 0.85) {
-      elPressure.textContent = 'Critique (Danger)';
+      elPressure.textContent = 'Critique';
       elPressure.className = 'stat-val crit';
     } else if (this.engine.maxPressure > 0.35) {
       elPressure.textContent = 'Modérée';

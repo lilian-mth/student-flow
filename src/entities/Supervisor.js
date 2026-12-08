@@ -3,7 +3,14 @@ export class Supervisor {
     this.id = crypto.randomUUID();
     this.x = x;
     this.y = y;
-    this.controlRadius = 34; // Zone d'inspection Vigipirate / carnet
-    this.busyWith = null; // Élève actuellement contrôlé
+    this.bodyRadius = 9;     // Rayon physique solide (les élèves ne passent pas à travers)
+    this.controlRadius = 26;  // Distance à laquelle il contrôle l'élève
+    this.busyWith = null;
+    this.queueCount = 0;      // Nombre d'élèves ciblant ce surveillant
+  }
+
+  moveBy(dx, dy) {
+    this.x += dx;
+    this.y += dy;
   }
 }

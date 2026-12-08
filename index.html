@@ -3,16 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Student Flows — Simulateur de Foule</title>
+  <title>Student Flows V2.1 — Simulateur Piéton</title>
   <link rel="stylesheet" href="/src/style.css" />
 </head>
 <body>
   <div id="app">
-    <!-- Panneau de contrôle latéral -->
     <aside id="sidebar">
       <div class="brand">
         <h1>Student Flows</h1>
-        <span class="badge">V1 • Dynamique Piétonne</span>
+        <span class="badge">V2.1 • Flow Field & Capteurs</span>
       </div>
 
       <!-- Contrôles Simulation -->
@@ -20,20 +19,20 @@
         <h2>Simulation</h2>
         <div class="btn-row">
           <button id="btn-play" class="btn primary">▶ Lancer</button>
-          <button id="btn-reset" class="btn secondary">↺ Réinitialiser</button>
+          <button id="btn-reset" class="btn secondary">↺ Reset</button>
         </div>
 
         <div class="control">
           <div class="label-row">
             <label for="param-students">Nombre d'élèves</label>
-            <span id="val-students">250</span>
+            <span id="val-students">200</span>
           </div>
-          <input type="range" id="param-students" min="20" max="800" step="10" value="250" />
+          <input type="range" id="param-students" min="10" max="600" step="10" value="200" />
         </div>
 
         <div class="control">
           <div class="label-row">
-            <label for="param-speed">Empressement (Vitesse)</label>
+            <label for="param-speed">Vitesse de marche</label>
             <span id="val-speed">1.0x</span>
           </div>
           <input type="range" id="param-speed" min="0.5" max="2.0" step="0.1" value="1.0" />
@@ -41,56 +40,91 @@
 
         <div class="control">
           <div class="label-row">
-            <label for="param-check">Contrôle Vigipirate (sec)</label>
-            <span id="val-check">1.2s</span>
+            <label for="param-check">Durée contrôle AED (sec)</label>
+            <span id="val-check">1.5s</span>
           </div>
-          <input type="range" id="param-check" min="0" max="4.0" step="0.2" value="1.2" />
+          <input type="range" id="param-check" min="0.2" max="5.0" step="0.2" value="1.5" />
         </div>
       </section>
 
-      <!-- Outils de Construction -->
+      <!-- Options de Visualisation -->
       <section class="panel-group">
-        <h2>Éditeur d'espace</h2>
-        <p class="hint">Molette : pivoter • Clic droit : supprimer</p>
+        <h2>Visualisation</h2>
+
+        <!-- Switch Mode Couleur Élèves -->
+        <div class="segmented-control" id="color-mode-switch">
+          <button class="seg-btn active" data-mode="control">🪪 Contrôle AED</button>
+          <button class="seg-btn" data-mode="pressure">🔥 Pression</button>
+        </div>
+        <p class="hint" id="color-legend" style="margin-top: 6px; margin-bottom: 8px;">
+          🔴 Non contrôlé • 🔵 En cours • 🟢 Validé
+        </p>
+
+        <!-- Toggle Champ Vectoriel -->
+        <label class="checkbox-row">
+          <input type="checkbox" id="toggle-vectors" />
+          <span>Afficher le champ vectoriel</span>
+        </label>
+
+        <select id="vector-target-select" class="select-input" disabled>
+          <option value="supervisor">Phase 1 : Vers les surveillants</option>
+          <option value="goal">Phase 2 : Vers la sortie</option>
+        </select>
+      </section>
+
+      <!-- Outils d'Édition -->
+      <section class="panel-group">
+        <h2>Éditeur & Caméra</h2>
+        <p class="hint">Molette : Zoom • Clic molette : Bouger vue<br>Touche <b>R</b> : Pivoter • <b>Suppr</b> : Effacer</p>
         <div class="tool-grid">
-          <button class="tool-btn active" data-tool="wall">🧱 Mur / Grille</button>
+          <button class="tool-btn active" data-tool="select">🖱️ Sélection / Déplacer</button>
+          <button class="tool-btn" data-tool="wall">🧱 Mur / Grille</button>
           <button class="tool-btn" data-tool="barrier">🚧 Barrière Vauban</button>
           <button class="tool-btn" data-tool="pillar">⚪ Plot béton</button>
           <button class="tool-btn" data-tool="supervisor">👮 Surveillant (AED)</button>
           <button class="tool-btn" data-tool="spawn">🟦 Zone Départ</button>
           <button class="tool-btn" data-tool="goal">🟩 Zone Arrivée</button>
         </div>
-        <div class="btn-row" style="margin-top: 8px;">
-          <button id="btn-preset" class="btn secondary">🏫 Plan Collège Type</button>
-          <button id="btn-clear" class="btn danger">🗑️ Tout effacer</button>
+      </section>
+
+      <!-- Sauvegarde / Modèles -->
+      <section class="panel-group">
+        <h2>Modèles & Plans</h2>
+        <div class="btn-row">
+          <button id="btn-export" class="btn secondary">💾 Exporter JSON</button>
+          <button id="btn-import" class="btn secondary">📂 Importer JSON</button>
+          <input type="file" id="file-import" accept=".json" hidden />
+        </div>
+        <div class="btn-row" style="margin-top: 6px;">
+          <button id="btn-preset" class="btn secondary">🏫 Plan Type</button>
+          <button id="btn-clear" class="btn danger">🗑️ Vider</button>
         </div>
       </section>
 
-      <!-- Indicateurs Temps Réel -->
+      <!-- Indicateurs Clés -->
       <section class="panel-group stats-panel">
         <h2>Indicateurs Clés</h2>
         <div class="stat-grid">
           <div class="stat-card">
-            <span class="stat-label">Temps écoulé</span>
+            <span class="stat-label">Temps total</span>
             <span id="stat-time" class="stat-val">0.0 s</span>
           </div>
           <div class="stat-card">
-            <span class="stat-label">Arrivés</span>
-            <span id="stat-arrived" class="stat-val">0 / 250</span>
+            <span class="stat-label">Contrôlés / Arrivés</span>
+            <span id="stat-arrived" class="stat-val">0 / 200</span>
           </div>
           <div class="stat-card">
             <span class="stat-label">Débit moyen</span>
             <span id="stat-flow" class="stat-val">0 él/min</span>
           </div>
           <div class="stat-card">
-            <span class="stat-label">Pression Max</span>
+            <span class="stat-label">Compression Max</span>
             <span id="stat-pressure" class="stat-val ok">Faible</span>
           </div>
         </div>
       </section>
     </aside>
 
-    <!-- Zone Canvas Phaser -->
     <main id="canvas-container"></main>
   </div>
 
